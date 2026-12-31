@@ -1,9 +1,9 @@
 import express from 'express';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
-import { timingSafeEqual } from 'node:crypto';
 import expressPartials from 'express-partials';
 import config from './config/config.js';
+import { validateServerConfig } from './config/validate.js';
 import db, { connectDatabase, closeDatabase } from './apis/db/cosmosDB.js';
 import userRouter from './routes/userRouter.js';
 import chatbotRouter from './routes/chatbotRouter.js';
@@ -13,6 +13,8 @@ import foodsRouter from './routes/foodsRouter.js';
 import roomRouter from './routes/roomRouter.js';
 import appsRouter from './routes/appsRouter.js';
 import { swaggerUi, swaggerSpec } from './swagger.js';
+import { verifyApiToken } from './apis/middleware/verifyApiToken.js';
+import { notFound, errorHandler } from './apis/middleware/errorHandlers.js';
 
 export const app = express();
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -28,19 +30,7 @@ app.get('/healthz', (_req, res) => res.status(200).json({ status: 'alive' }));
 app.get('/readyz', (_req, res) => res.status(db.readyState === 1 ? 200 : 503)
   .json({ status: db.readyState === 1 ? 'ready' : 'unavailable' }));
 
-function verifyApiToken(req, res, next) {
-  const secret = config.security.apiToken;
-  const supplied = req.get('authorization') || '';
-  const bearer = secret ? `Bearer ${secret}` : '';
-  const basic = secret ? 'Basic ' + Buffer.from('operator:' + secret).toString('base64') : '';
-  const equal = (value) => supplied.length === value.length &&
-    timingSafeEqual(Buffer.from(supplied), Buffer.from(value));
-  if (!secret || (!equal(bearer) && !equal(basic))) {
-    res.set('WWW-Authenticate', 'Basic realm="Local demo"');
-    return res.status(401).json({ message: 'Authorization required' });
-  }
-  return next();
-}
+// Everything below needs a valid API token.
 app.use('/docs', verifyApiToken, swaggerUi.serve, swaggerUi.setup(swaggerSpec));
 app.use('/', verifyApiToken, contentRouter);
 app.use('/users', verifyApiToken, userRouter);
@@ -49,19 +39,11 @@ app.use('/hotels', verifyApiToken, hotelsRouter);
 app.use('/foods', verifyApiToken, foodsRouter);
 app.use('/rooms', verifyApiToken, roomRouter);
 app.use('/apps', verifyApiToken, appsRouter);
-app.use((_req, res) => res.status(404).json({ message: 'Route not found' }));
-app.use((err, _req, res, _next) => {
-  console.error('Request failed:', err);
-  res.status(err.status || 500).json({ message: err.status && err.status < 500 ? err.message : 'Internal server error' });
-});
+app.use(notFound);
+app.use(errorHandler);
 
 export async function startServer() {
-  if (!config.security.apiToken || config.security.apiToken.length < 24) {
-    throw new Error('API_TOKEN must contain at least 24 characters');
-  }
-  if (!Number.isInteger(config.server.port) || config.server.port < 0 || config.server.port > 65535) {
-    throw new Error('Invalid PORT');
-  }
+  validateServerConfig(config);
   await connectDatabase(config.db.uri);
   const server = await new Promise((resolve, reject) => {
     const listener = app.listen(config.server.port, config.server.host);
