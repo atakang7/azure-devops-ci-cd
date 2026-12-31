@@ -1,5 +1,11 @@
 import { Router } from 'express';
-import Room from '../models/roomModel.js';
+import {
+  getAllRooms,
+  getRoomById,
+  createRoom,
+  updateRoom,
+  deleteRoom,
+} from '../controllers/roomController.js';
 
 const router = Router();
 
@@ -41,14 +47,7 @@ const router = Router();
  *                     type: string
  *                     description: The user ID
  */
-router.get('/', async (req, res) => {
-  try {
-    const rooms = await Room.find();
-    res.status(200).json(rooms);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-});
+router.get('/', getAllRooms);
 
 /**
  * @swagger
@@ -95,17 +94,7 @@ router.get('/', async (req, res) => {
  *       404:
  *         description: Room not found
  */
-router.get('/:id', async (req, res) => {
-  try {
-    const room = await Room.findById(req.params.id);
-    if (!room) {
-      return res.status(404).json({ message: 'Room not found' });
-    }
-    res.status(200).json(room);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-});
+router.get('/:id', getRoomById);
 
 /**
  * @swagger
@@ -164,14 +153,7 @@ router.get('/:id', async (req, res) => {
  *       500:
  *         description: Error creating room
  */
-router.post('/', async (req, res) => {
-  try {
-    const newRoom = await Room.create(req.body);
-    res.status(201).json(newRoom);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-});
+router.post('/', createRoom);
 
 /**
  * @swagger
@@ -245,21 +227,7 @@ router.post('/', async (req, res) => {
  *       500:
  *         description: Error updating room
  */
-router.put('/:id', async (req, res) => {
-  try {
-    const updatedRoom = await Room.findByIdAndUpdate(
-      req.params.id,
-      req.body,
-      { new: true, runValidators: true }
-    );
-    if (!updatedRoom) {
-      return res.status(404).json({ message: 'Room not found' });
-    }
-    res.status(200).json(updatedRoom);
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-});
+router.put('/:id', updateRoom);
 
 /**
  * @swagger
@@ -282,17 +250,7 @@ router.put('/:id', async (req, res) => {
  *       500:
  *         description: Error deleting room
  */
-router.delete('/:id', async (req, res) => {
-  try {
-    const deletedRoom = await Room.findByIdAndDelete(req.params.id);
-    if (!deletedRoom) {
-      return res.status(404).json({ message: 'Room not found' });
-    }
-    res.status(200).json({ message: 'Room deleted successfully' });
-  } catch (error) {
-    res.status(500).json({ message: error.message });
-  }
-});
+router.delete('/:id', deleteRoom);
 
 export default router;
 

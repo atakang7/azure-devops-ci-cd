@@ -4,7 +4,6 @@ import {
 } from '../controllers/chatBotController.js';
 import multer from 'multer';
 import os from 'node:os';
-import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 
 const storage = multer.diskStorage({
